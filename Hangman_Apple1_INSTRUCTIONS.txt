@@ -33,13 +33,14 @@ gives you access to the Woz Monitor prompt ("\").
 
 Recommended for a quick start, no installation required:
   https://www.scullinsteel.com/apple1/
+Skip to Method 2 and copy and paste the code below instead of using the file.
 
 Also works in MAME (Apple I driver) or on real Replica 1 style
 hardware.
 
 
 ================================================================
- METHOD 1: LOAD THE .BIN FILE DIRECTLY (fastest)
+ METHOD 1: LOAD THE .BIN FILE DIRECTLY
 ================================================================
 
 Many emulators (including scullinsteel.com/apple1) offer a
@@ -79,13 +80,12 @@ Most emulators also accept this as pasted text even if they don't
 support direct clipboard-paste into the terminal itself (look for
 an "Input Text" option under the Load menu).
 
-Step 1: Get to the "\" prompt (Reset if needed).
+Step 1: Get to the "\" prompt (Press Reset).
 
-Step 2: Paste or type the block below EXACTLY as shown, one line
-at a time, pressing Enter after each line. The first line sets
-the address ($0300); every line after that begins with just a
-colon and continues depositing bytes automatically -- you never
-need to retype the address.
+Step 2: Hit Load
+
+Step 3: Paste the block below EXACTLY as shown. Progress will show in the background only. Wait for it to stop scrolling. 
+Nothing will happen in the load window. It takes about 30 seconds. Once it finishes press OK.
 
 0300: AD 11 D0 10 FB AD 10 D0 29 7F E6 00 60 48 AD 12 D0 30 FB 68 09 80 8D 12
 :D0 60 4C 1D 03 D8 4C 67 03 A9 20 86 0E 20 0D 03 A6 0E 60 86 0E 20 00 03
@@ -111,7 +111,7 @@ need to retype the address.
 :44 49 43 41 4C 04 53 54 41 50 4C 45 04 56 45 52 54 49 43 41 4C 04 50 45
 :41 04 41 52 54 04 42 52 4F 4F 4D 04
 
-Step 3: Run it.
+Step 3: Run it by hitting (Return) and then type 31AR (Return).
 
          31AR
 
