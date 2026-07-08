@@ -1,0 +1,159 @@
+================================================================
+ HANGMAN 6502 -- APPLE I EDITION
+ Instructions for Hangman_Apple1.BIN
+================================================================
+
+WHAT THIS IS
+------------
+This is a reconstruction of TSC's (Technical Systems Consultants)
+1977 Hangman game, originally distributed on punched paper tape
+for Ohio Scientific (OSI) 6502 hardware, as part of their 6502
+Game Package I.
+
+TSC advertised this software as generic 6502 code -- compatible
+with KIM, TIM, or OSI systems. This build is a port to the real,
+documented Apple I hardware interface (the 6821 PIA at $D010-$D013
+and the Woz Monitor), to test that claim directly. The core game
+logic -- word selection, the guess loop, win/loss handling -- is
+byte-for-byte the same reconstructed 6502 code recovered from the
+original tape. Only a small (~26-byte) input/output stub was
+rewritten, to speak the Apple I's keyboard/display protocol
+instead of OSI's ACIA.
+
+  File:        Hangman_Apple1.BIN
+  Size:        540 bytes
+  Load address: $0300
+  Entry point:  $031A
+
+
+WHAT YOU NEED
+-------------
+An Apple I emulator, or real Apple I / Replica 1 hardware, that
+gives you access to the Woz Monitor prompt ("\").
+
+Recommended for a quick start, no installation required:
+  https://www.scullinsteel.com/apple1/
+
+Also works in MAME (Apple I driver) or on real Replica 1 style
+hardware.
+
+
+================================================================
+ METHOD 1: LOAD THE .BIN FILE DIRECTLY (fastest)
+================================================================
+
+Many emulators (including scullinsteel.com/apple1) offer a
+"Load" button with a "Load Local File" option.
+
+  1. Download Hangman_Apple1.BIN from GitHub.
+  2. In the emulator, click Load -> Load Local File, and select
+     the .bin file.
+  3. IMPORTANT: after loading, verify the bytes actually landed
+     at $0300 before running. At the "\" prompt, type:
+
+         300.310
+
+     and press Enter. You should see:
+
+         0300: AD 11 D0 10 FB AD 10 D0 29 7F 60...
+
+     If instead you see zeros or unrelated bytes, the loader put
+     the file at a different address than $0300 -- in that case,
+     use Method 2 below instead, which is guaranteed correct.
+
+  4. Once confirmed, run it:
+
+         31AR
+
+     (Some emulators auto-run after loading -- if the screen
+     immediately shows "HANGMAN 6502", you're already running.)
+
+
+================================================================
+ METHOD 2: MANUAL ENTRY VIA THE WOZ MONITOR (always works)
+================================================================
+
+This is the same mechanism used to load real software on an
+actual Apple I in 1976 -- typing bytes directly at the "\" prompt.
+Most emulators also accept this as pasted text even if they don't
+support direct clipboard-paste into the terminal itself (look for
+an "Input Text" option under the Load menu).
+
+Step 1: Get to the "\" prompt (Reset if needed).
+
+Step 2: Paste or type the block below EXACTLY as shown, one line
+at a time, pressing Enter after each line. The first line sets
+the address ($0300); every line after that begins with just a
+colon and continues depositing bytes automatically -- you never
+need to retype the address.
+
+0300: AD 11 D0 10 FB AD 10 D0 29 7F E6 00 60 48 AD 12 D0 30 FB 68 09 80 8D 12
+:D0 60 4C 1D 03 D8 4C 67 03 A9 20 86 0E 20 0D 03 A6 0E 60 86 0E 20 00 03
+:A6 0E 60 1F FF A2 00 F0 04 20 23 03 E8 BD 46 04 C9 04 D0 F5 60 E8 8A 48
+:20 35 03 68 AA 4C 3D 03 A9 08 48 A5 00 2A 45 00 2A 2A 26 01 26 00 68 18
+:69 FF D0 EE A5 00 60 20 35 03 20 45 03 20 45 03 20 45 03 20 50 03 C9 10
+:B0 F9 85 02 E6 02 A0 00 B9 B4 04 C8 C9 04 D0 F8 C6 02 D0 F4 B9 B4 04 F0
+:E2 A2 00 95 04 8A 99 B4 04 E6 02 C8 E8 B9 B4 04 95 04 C9 04 D0 F3 A5 02
+:09 30 20 23 03 A2 36 20 3D 03 A9 00 85 02 A2 3F 20 46 03 20 2B 03 C9 41
+:30 F4 C9 5B 10 F0 A2 FF 85 03 E8 B5 04 C9 04 F0 0A C5 03 D0 F5 09 80 95
+:04 30 02 E6 02 20 35 03 A2 00 86 03 B5 04 10 0B 29 7F 20 23 03 20 21 03
+:E8 D0 F1 C9 04 F0 0A A9 2D 85 03 20 23 03 4C ED 03 20 21 03 20 21 03 A5
+:03 F0 29 A2 00 E4 02 F0 09 BD 4D 04 20 23 03 E8 D0 F3 E0 07 D0 98 A2 4C
+:20 46 03 A2 FF E8 B5 04 29 7F C9 04 F0 06 20 23 03 4C 25 04 A2 5A 20 46
+:03 20 2B 03 C9 4E F0 03 4C 67 03 6C 33 03 0D 0A 00 00 00 00 04 48 41 4E
+:47 4D 41 4E 20 36 35 30 32 04 49 20 41 4D 20 54 48 49 4E 4B 49 4E 47 20
+:4F 46 20 41 20 57 4F 52 44 04 54 48 41 54 20 48 41 53 20 04 20 4C 45 54
+:54 45 52 53 04 59 4F 55 52 20 47 55 45 53 53 3F 20 04 54 48 45 20 57 4F
+:52 44 20 57 41 53 20 04 57 41 4E 54 20 54 4F 20 50 4C 41 59 20 41 47 41
+:49 4E 3F 20 04 54 55 52 4B 45 59 04 4D 41 43 48 49 4E 45 04 54 52 45 45
+:04 46 41 54 48 45 52 04 48 4F 55 53 45 04 53 45 43 4F 4E 44 04 41 50 50
+:4C 45 04 54 55 52 54 4C 45 04 42 4F 58 45 53 04 54 52 55 43 4B 04 52 41
+:44 49 43 41 4C 04 53 54 41 50 4C 45 04 56 45 52 54 49 43 41 4C 04 50 45
+:41 04 41 52 54 04 42 52 4F 4F 4D 04
+
+Step 3: Run it.
+
+         31AR
+
+You should immediately see:
+
+    HANGMAN 6502
+    I AM THINKING OF A WORD
+    THAT HAS n LETTERS
+    YOUR GUESS?
+
+
+================================================================
+ PLAYING
+================================================================
+
+  - Type a single letter key (A-Z) to guess. No Enter needed --
+    each keypress is read and acted on immediately.
+  - Correctly guessed letters fill in their blanks.
+  - Each wrong guess adds one more letter of "HANGMAN" to the
+    display (H, then HA, then HAN, ... ), instead of drawing a
+    gallows figure. Seven wrong guesses spells the whole word
+    and ends the game.
+  - After a win or loss, you'll be asked WANT TO PLAY AGAIN?
+      - Any key other than N starts a new round.
+      - N returns you to the real Woz Monitor prompt ($FF1F) --
+        the same clean exit a genuine 1976 program would give you.
+
+
+================================================================
+ NOTES
+================================================================
+
+  - The word list (16 words) and all game text were recovered
+    from two independent paper tape pressings (dated January and
+    March 1977) and cross-validated against each other.
+  - This is a functional reconstruction, not a byte-for-byte
+    recovery of an original Apple I release -- TSC never shipped
+    an Apple I version. Only the ~26-byte I/O stub (keyboard
+    polling, display output, the warm-start jump to $FF1F) was
+    written new, following the same documented Apple I hardware
+    interface real 1976 software used. The actual game --
+    everything from word selection through the win/loss logic --
+    is the same 6502 code recovered from the OSI tape.
+
+================================================================
