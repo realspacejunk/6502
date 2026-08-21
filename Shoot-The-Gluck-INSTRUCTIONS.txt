@@ -1,0 +1,51 @@
+SHOOT THE GLUCK
+================
+
+Original by Gerald Owens, Ohio Scientific's Small Systems Journal,
+December 1977. Written for a 12K Ohio Scientific Challenger.
+
+This version runs the original 6502 machine code — transcribed
+byte-for-byte from the printed listing — on a from-scratch 6502
+emulator in your browser.
+
+
+HOW TO RUN
+----------
+1. Open shoot-the-gluck.html in any modern browser.
+2. Click "Boot QSTART" to load and start the program.
+3. Click once on the screen so it can capture your keyboard.
+
+
+HOW TO PLAY
+-----------
+- The gluck patrols back and forth along the TOP row of the screen.
+- The cannon (H) patrols back and forth along the BOTTOM of the
+  screen.
+- Press any key (or tap "Fire" / tap the screen) to fire a shot
+  straight up from the cannon's current position.
+- Time your shot so its column lines up with the gluck as it passes
+  overhead. A hit prints "AWK!" and restarts the program.
+- The gluck does NOT descend — it only moves horizontally along the
+  top row. This is true to the original 1977 design, not a bug.
+
+
+CONTROLS
+--------
+- Any key           = fire
+- Tap / click screen = fire (for touch devices)
+- Reset button       = reload the program and start over
+- Cycles/frame slider = adjust emulation speed (lower = slower)
+
+
+NOTES ON THE EMULATION
+-----------------------
+- Video RAM is treated as a linear 32x32 character grid at
+  $D000-$D3FF, matching the original hardware's memory map.
+- The keyboard is polled at $DF01, matching the OSI polled-keyboard
+  interface used in the original.
+- Two OS-65D monitor calls the original code relied on are stubbed:
+    $FE00 (queue-fault safety net) -> jumps back to QSTART
+    $FEED (terminal bell)          -> plain RTS + a WebAudio beep
+- Everything else — the queue-manager multitasking, the TIME/GLUCK/
+  CANNON/SHOT tasks, collision detection — is the original 1977
+  machine code, unmodified.
