@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Shoot the Gluck — 6502 Emulation</title>
+<style>
+  :root{
+    --paper:#d8d0b8;
+    --paper-dark:#c7bd9f;
+    --ink:#332b1f;
+    --ink-dim:#6b6048;
+    --rule:#a89a72;
+    --crt-glass:#0c0a06;
+    --crt-bezel:#1c1712;
+    --phosphor:#ffb300;
+    --phosphor-dim:#7a4f00;
+    --phosphor-glow:rgba(255,179,0,0.55);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.02) 0px, rgba(0,0,0,0.02) 1px, transparent 1px, transparent 3px);
+    color:var(--ink);
+    font-family:'Courier New', Courier, monospace;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:28px 16px 60px;
+  }
+  .masthead{
+    width:100%;
+    max-width:760px;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:10px;
+    margin-bottom:6px;
+  }
+  .masthead .eyebrow{
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    display:flex;
+    justify-content:space-between;
+  }
+  .masthead h1{
+    margin:6px 0 4px;
+    font-size:30px;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+  }
+  .masthead .dek{
+    font-size:12.5px;
+    color:var(--ink-dim);
+    max-width:560px;
+    line-height:1.5;
+  }
+  .rule-dash{
+    width:100%;
+    max-width:760px;
+    border-top:1px dashed var(--rule);
+    margin:12px 0 22px;
+  }
+
+  .stage{
+    display:flex;
+    gap:26px;
+    flex-wrap:wrap;
+    justify-content:center;
+    align-items:flex-start;
+    width:100%;
+    max-width:760px;
+  }
+
+  /* --- CRT --- */
+  .crt-unit{
+    background:var(--crt-bezel);
+    border-radius:14px;
+    padding:22px 22px 16px;
+    box-shadow:
+      0 10px 0 rgba(0,0,0,0.15),
+      0 14px 24px rgba(0,0,0,0.35),
+      inset 0 0 0 1px rgba(255,255,255,0.04);
+  }
+  .crt-label{
+    display:flex;
+    justify-content:space-between;
+    color:#8a7f6f;
+    font-size:10px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  .crt-screen-wrap{
+    position:relative;
+    background:var(--crt-glass);
+    border-radius:6px;
+    padding:14px;
+    box-shadow:inset 0 0 40px rgba(0,0,0,0.9), inset 0 0 4px #000;
+  }
+  canvas#screen{
+    display:block;
+    image-rendering:pixelated;
+    filter:drop-shadow(0 0 6px var(--phosphor-glow));
+  }
+  .scanlines{
+    position:absolute; inset:14px;
+    pointer-events:none;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0.0) 0px,
+      rgba(0,0,0,0.18) 1px,
+      rgba(0,0,0,0.0) 2px
+    );
+    mix-blend-mode:multiply;
+    border-radius:2px;
+  }
+  .vignette{
+    position:absolute; inset:14px;
+    pointer-events:none;
+    border-radius:2px;
+    box-shadow: inset 0 0 60px 18px rgba(0,0,0,0.75);
+  }
+  @keyframes flicker{
+    0%,100%{opacity:1;}
+    92%{opacity:1;}
+    93%{opacity:0.85;}
+    94%{opacity:1;}
+  }
+  .flicker{ animation:flicker 6s infinite; }
+  @media (prefers-reduced-motion: reduce){ .flicker{ animation:none; } }
+
+  .boot-text{
+    color:var(--phosphor);
+    font-size:11px;
+    line-height:1.6;
+    white-space:pre;
+    padding:2px 0;
+    text-shadow:0 0 6px var(--phosphor-glow);
+  }
+
+  /* --- control deck --- */
+  .deck{
+    background:var(--paper-dark);
+    border:1px solid var(--ink);
+    border-radius:4px;
+    padding:16px 18px;
+    width:250px;
+    flex-shrink:0;
+  }
+  .deck h2{
+    margin:0 0 10px;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    border-bottom:1px solid var(--rule);
+    padding-bottom:6px;
+  }
+  .deck button{
+    width:100%;
+    font-family:inherit;
+    font-size:12.5px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding:9px 10px;
+    margin-bottom:8px;
+    background:var(--ink);
+    color:var(--paper);
+    border:1px solid var(--ink);
+    border-radius:2px;
+    cursor:pointer;
+  }
+  .deck button:active{ transform:translateY(1px); }
+  .deck button.ghost{
+    background:transparent;
+    color:var(--ink);
+  }
+  .deck button.fire{
+    background:var(--phosphor-dim);
+    color:#fff2d8;
+    border-color:var(--phosphor-dim);
+  }
+  .field{
+    margin:12px 0 4px;
+  }
+  .field label{
+    display:flex;
+    justify-content:space-between;
+    font-size:10.5px;
+    color:var(--ink-dim);
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    margin-bottom:4px;
+  }
+  .field input[type=range]{ width:100%; }
+  .status-line{
+    font-size:10.5px;
+    color:var(--ink-dim);
+    margin-top:10px;
+    line-height:1.5;
+    border-top:1px dashed var(--rule);
+    padding-top:8px;
+  }
+  .status-line b{ color:var(--ink); }
+
+  .keys-hint{
+    text-align:center;
+    font-size:11px;
+    color:var(--ink-dim);
+    margin-top:14px;
+    max-width:760px;
+  }
+
+  .provenance{
+    max-width:760px;
+    margin-top:34px;
+    font-size:11px;
+    color:var(--ink-dim);
+    line-height:1.7;
+    border-top:1px solid var(--rule);
+    padding-top:14px;
+  }
+  .provenance b{ color:var(--ink); }
+  .provenance code{
+    background:rgba(0,0,0,0.06);
+    padding:1px 4px;
+    border-radius:2px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="masthead">
+    <div class="eyebrow"><span>Small Systems Journal · Dec 1977</span><span>Reconstruction · 2026</span></div>
+    <h1>Shoot the Gluck</h1>
+    <div class="dek">A cooperative-multitasking 6502 program for the 12K Ohio Scientific Challenger, by Gerald Owens — assembled byte-for-byte from the original printed listing and run here in a from-scratch 6502 emulator.</div>
+  </div>
+  <div class="rule-dash"></div>
+
+  <div class="stage">
+    <div class="crt-unit">
+      <div class="crt-label"><span>OSI CHALLENGER · VIDEO $D000</span><span id="cpuFlag">HALT</span></div>
+      <div class="crt-screen-wrap flicker">
+        <canvas id="screen" width="384" height="384"></canvas>
+        <div id="bootOverlay" class="boot-text" style="position:absolute; inset:14px; background:#0c0a06;"></div>
+        <div class="scanlines"></div>
+        <div class="vignette"></div>
+      </div>
+    </div>
+
+    <div class="deck">
+      <h2>Console</h2>
+      <button id="btnStart">Boot QSTART</button>
+      <button id="btnReset" class="ghost">Reset</button>
+      <button id="btnFire" class="fire">Fire (space / tap)</button>
+
+      <div class="field">
+        <label><span>Cycles / frame</span><span id="speedVal">2500</span></label>
+        <input id="speed" type="range" min="200" max="30000" step="100" value="2500">
+      </div>
+
+      <div class="status-line">
+        PC <b id="regPC">$0000</b> &nbsp; A <b id="regA">$00</b> &nbsp; X <b id="regX">$00</b> &nbsp; Y <b id="regY">$00</b><br>
+        Instructions run: <b id="instrCount">0</b><br>
+        Any key fires a shot straight up from the cannon — hit the gluck before it hits the bottom.
+      </div>
+    </div>
+  </div>
+
+  <div class="keys-hint">Click the screen once to give it keyboard focus, then press any key to fire.</div>
+
+  <div class="provenance">
+    <b>Provenance.</b> Memory image assembled from the printed hex/address columns of the "Shoot the Gluck" listing (Ohio Scientific's <i>Small Systems Journal</i>, December 1977, p.8–9), covering <code>$2600–$27CE</code> (queue manager, TIME/GLUCK/CANNON/SHOT tasks) and the <code>$2F00</code> entry vector. Video RAM is treated as a linear 32×32 character grid at <code>$D000–$D3FF</code> — GLUCK's row sits at $D000, CANNON's four mirrored rows at $D300/$D320/$D340/$D360. The two OS-65D monitor calls the original relied on ($FE00 queue-fault trap, $FEED bell routine) are stubbed here: $FE00 jumps back to QSTART, $FEED is a bare RTS with a WebAudio beep standing in for the terminal bell.
+  </div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Memory ----------
+  const mem = new Uint8Array(0x10000);
+
+  function loadHex(startAddr, hexStr){
+    const bytes = hexStr.trim().split(/\s+/).map(h => parseInt(h,16));
+    for(let i=0;i<bytes.length;i++){ mem[(startAddr+i)&0xFFFF] = bytes[i]; }
+    return startAddr + bytes.length;
+  }
+
+  const MAIN_HEX = `
+    A9 00 A2 00 9D 83 26 E8 E0 0D D0 F8 A2 C0 9A 8E 84 26 6C D7 26
+    A2 00 9A BA 8A AE 83 26 9D 84 26 CA 30 0B BD 84 26 F0 F8 8E 83 26 AA 9A 60
+    A2 0C CA 30 0B BD 84 26 F0 F8 8E 83 26 AA 9A 60
+    4C 00 FE
+    A2 0C A9 0E CA 30 0B BC 84 26 F0 09 18 69 10 4C 45 26
+    4C 00 FE
+    9D 84 26 A8 18 68 69 01 85 FE 68 69 00 85 FF
+    A2 00 A1 FE 18 69 FF 99 01 01 E6 FE D0 02 E6 FF
+    A1 FE 69 FF 99 02 01 A5 FF 48 A5 FE 48 60
+    00
+    00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+    A0 F8 A2 00 2E 00 FE 2E 00 FE E8 D0 F7 C8 D0 F4 20 18 26 4C 93 26
+    00
+    A9 80 8D A9 26
+    AE A9 26 A9 20 9D 00 D0 E8 E0 A0 D0 02
+    A2 80 8E A9 26 A9 3C 9D 00 D0 20 18 26
+    AE A9 26 A9 3E 9D 00 D0 20 18 26
+    4C AF 26
+    8C 27
+    00
+    FF
+    A9 26 8D D9 26 A9 01 8D DA 26
+    A9 20 AE D9 26 9D 00 D3 9D 20 D3 9D 40 D3 9D 60 D3 E0 26 D0 08
+    A9 01 8D DA 26 4C 0B 27
+    E0 3B D0 05 A9 FF 8D DA 26
+    18 8A 6D DA 26 8D D9 26 AA A9 48 9D 00 D3 9D 20 D3 9D 40 D3 9D 60 D3 20 18 26 20 18 26 20 18 26 20 18 26 20 18 26 4C E5 26
+    A9 D3 48 AD D9 26 48
+    68 85 FE 68 85 FF A0 00 A9 20 91 FE 38 A5 FE E9 20 85 FE A5 FF E9 00 85 FF C9 CF D0 03 4C 15 26
+    C9 D0 D0 1D A5 FE CD A9 26 D0 16
+    B9 71 27 F0 0B 91 FE C8 4C 66 27
+    41 57 4B 21 00
+    20 ED FE 4C 00 26
+    A9 2A 91 FE A5 FF 48 A5 FE 48 20 18 26 4C 3B 27
+    A9 D0 85 FF A0 00 84 FE
+    A9 20 91 FE C8 D0 FB E6 FF A5 FF C9 D4 D0 F1
+    20 41 26 93 26
+    20 41 26 AA 26
+    20 41 26 DB 26
+    20 18 26
+    AD 01 DF 30 F8
+    20 41 26 34 27
+    20 18 26 20 18 26 20 18 26 20 18 26
+    4C B2 27
+    00
+  `;
+  const VEC_HEX = `00 26 CE 27`;
+
+  function loadProgram(){
+    mem.fill(0);
+    loadHex(0x2600, MAIN_HEX);
+    loadHex(0x2F00, VEC_HEX);
+    // OS-65D monitor stubs the original code jumps/calls into:
+    loadHex(0xFE00, "4C 00 26"); // JMP QSTART  (queue-empty / queue-full safety net)
+    mem[0xFEED] = 0x60;          // RTS         (bell routine stub -> handled via hook below)
+  }
+
+  // ---------- CPU ----------
+  let A=0,X=0,Y=0,S=0xFF,PC=0x2600;
+  let N=false,V=false,Z=false,C=false;
+  let halted = false;
+  let instrCount = 0;
+
+  function setNZ(v){ N = (v & 0x80)!==0; Z = (v & 0xFF)===0; }
+  function readWord(){ const lo=mem[PC]; const hi=mem[(PC+1)&0xFFFF]; PC=(PC+2)&0xFFFF; return lo|(hi<<8); }
+  function push(v){ mem[0x100+S]=v & 0xFF; S=(S-1)&0xFF; }
+  function pull(){ S=(S+1)&0xFF; return mem[0x100+S]; }
+  function signed8(b){ return b<0x80 ? b : b-256; }
+  function adc(v){
+    const carryIn = C?1:0;
+    const sum = A + v + carryIn;
+    const result = sum & 0xFF;
+    V = ((~(A ^ v)) & (A ^ result) & 0x80) !== 0;
+    C = sum > 0xFF;
+    A = result;
+    setNZ(A);
+  }
+  function cmp(reg,v){
+    const d = (reg - v) & 0xFF;
+    C = reg >= v;
+    Z = d===0;
+    N = (d & 0x80)!==0;
+  }
+
+  let beepHook = null;
+
+  function step(){
+    if(halted) return;
+    const op = mem[PC]; PC=(PC+1)&0xFFFF;
+    let addr, zp, ptr, base, v, nc, off, target, ret, lo, hi;
+    switch(op){
+      case 0xA9: A = mem[PC]; PC=(PC+1)&0xFFFF; setNZ(A); break;                       // LDA #
+      case 0xA2: X = mem[PC]; PC=(PC+1)&0xFFFF; setNZ(X); break;                       // LDX #
+      case 0xA0: Y = mem[PC]; PC=(PC+1)&0xFFFF; setNZ(Y); break;                       // LDY #
+      case 0xA5: zp = mem[PC]; PC=(PC+1)&0xFFFF; A = mem[zp]; setNZ(A); break;         // LDA zp
+      case 0xAD: addr = readWord(); A = mem[addr]; setNZ(A); break;                    // LDA abs
+      case 0xAE: addr = readWord(); X = mem[addr]; setNZ(X); break;                    // LDX abs
+      case 0xA1: zp = mem[PC]; PC=(PC+1)&0xFFFF; ptr=(zp+X)&0xFF; addr = mem[ptr] | (mem[(ptr+1)&0xFF]<<8); A = mem[addr]; setNZ(A); break; // LDA (zp,X)
+      case 0xB9: addr = readWord(); A = mem[(addr+Y)&0xFFFF]; setNZ(A); break;         // LDA abs,Y
+      case 0xBD: addr = readWord(); A = mem[(addr+X)&0xFFFF]; setNZ(A); break;         // LDA abs,X
+      case 0xBC: addr = readWord(); Y = mem[(addr+X)&0xFFFF]; setNZ(Y); break;         // LDY abs,X
+      case 0x85: zp = mem[PC]; PC=(PC+1)&0xFFFF; mem[zp]=A; break;                     // STA zp
+      case 0x8D: addr = readWord(); mem[addr]=A; break;                                // STA abs
+      case 0x9D: addr = readWord(); mem[(addr+X)&0xFFFF]=A; break;                     // STA abs,X
+      case 0x99: addr = readWord(); mem[(addr+Y)&0xFFFF]=A; break;                     // STA abs,Y
+      case 0x91: zp = mem[PC]; PC=(PC+1)&0xFFFF; base = mem[zp] | (mem[(zp+1)&0xFF]<<8); mem[(base+Y)&0xFFFF]=A; break; // STA (zp),Y
+      case 0x8E: addr = readWord(); mem[addr]=X; break;                                // STX abs
+      case 0x84: zp = mem[PC]; PC=(PC+1)&0xFFFF; mem[zp]=Y; break;                     // STY zp
+      case 0xAA: X=A; setNZ(X); break;                                                 // TAX
+      case 0x8A: A=X; setNZ(A); break;                                                 // TXA
+      case 0xA8: Y=A; setNZ(Y); break;                                                 // TAY
+      case 0xBA: X=S; setNZ(X); break;                                                 // TSX
+      case 0x9A: S=X; break;                                                           // TXS (flags unaffected)
+      case 0xE8: X=(X+1)&0xFF; setNZ(X); break;                                        // INX
+      case 0xC8: Y=(Y+1)&0xFF; setNZ(Y); break;                                        // INY
+      case 0xCA: X=(X-1)&0xFF; setNZ(X); break;                                        // DEX
+      case 0xE6: zp = mem[PC]; PC=(PC+1)&0xFFFF; v=(mem[zp]+1)&0xFF; mem[zp]=v; setNZ(v); break; // INC zp
+      case 0x2E: addr = readWord(); v = mem[addr]; nc=(v&0x80)!==0; v=((v<<1)|(C?1:0))&0xFF; C=nc; mem[addr]=v; setNZ(v); break; // ROL abs
+      case 0x18: C=false; break;                                                       // CLC
+      case 0x38: C=true; break;                                                        // SEC
+      case 0x69: v = mem[PC]; PC=(PC+1)&0xFFFF; adc(v); break;                         // ADC #
+      case 0x6D: addr = readWord(); adc(mem[addr]); break;                             // ADC abs
+      case 0xE9: v = mem[PC]; PC=(PC+1)&0xFFFF; adc(v^0xFF); break;                    // SBC #
+      case 0xC9: v = mem[PC]; PC=(PC+1)&0xFFFF; cmp(A,v); break;                       // CMP #
+      case 0xCD: addr = readWord(); cmp(A,mem[addr]); break;                           // CMP abs
+      case 0xE0: v = mem[PC]; PC=(PC+1)&0xFFFF; cmp(X,v); break;                       // CPX #
+      case 0xD0: off = signed8(mem[PC]); PC=(PC+1)&0xFFFF; if(!Z) PC=(PC+off)&0xFFFF; break; // BNE
+      case 0xF0: off = signed8(mem[PC]); PC=(PC+1)&0xFFFF; if(Z) PC=(PC+off)&0xFFFF; break;  // BEQ
+      case 0x30: off = signed8(mem[PC]); PC=(PC+1)&0xFFFF; if(N) PC=(PC+off)&0xFFFF; break;  // BMI
+      case 0x4C: PC = readWord(); break;                                               // JMP abs
+      case 0x6C: { ptr = readWord(); lo = mem[ptr]; hi = mem[(ptr & 0xFF00) | ((ptr+1)&0xFF)]; PC = lo | (hi<<8); break; } // JMP (ind)
+      case 0x20: target = readWord(); ret=(PC-1)&0xFFFF; push((ret>>8)&0xFF); push(ret&0xFF); if(target===0xFEED && beepHook) beepHook(); PC = target; break; // JSR
+      case 0x60: lo = pull(); hi = pull(); PC = (((hi<<8)|lo)+1)&0xFFFF; break;         // RTS
+      case 0x48: push(A); break;                                                       // PHA
+      case 0x68: A = pull(); setNZ(A); break;                                          // PLA
+      default:
+        console.error("Unimplemented opcode $"+op.toString(16)+" at $"+((PC-1)&0xFFFF).toString(16));
+        halted = true;
+        return;
+    }
+    instrCount++;
+  }
+
+  function reset(){
+    loadProgram();
+    A=0;X=0;Y=0;S=0xFF;PC=0x2600;
+    N=false;V=false;Z=false;C=false;
+    halted=false;
+    instrCount=0;
+    mem[0xDF01]=0xFF; // idle keyboard state (bit7 set = no key)
+  }
+
+  // ---------- Video: 32x32 char grid at $D000 ----------
+  const CELL = 12;
+  const COLS = 32, ROWS = 32;
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  canvas.width = COLS*CELL; canvas.height = ROWS*CELL;
+
+  function drawScreen(){
+    ctx.fillStyle = '#0c0a06';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.font = (CELL) + "px 'Courier New', monospace";
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#ffb300';
+    ctx.shadowColor = 'rgba(255,179,0,0.9)';
+    ctx.shadowBlur = 3;
+    for(let row=0; row<ROWS; row++){
+      for(let col=0; col<COLS; col++){
+        const b = mem[0xD000 + row*32 + col];
+        if(b >= 0x20 && b <= 0x7E && b !== 0x20){
+          ctx.fillText(String.fromCharCode(b), col*CELL, row*CELL);
+        }
+      }
+    }
+  }
+
+  // ---------- Input ----------
+  function keyDown(){ mem[0xDF01] = 0x40; }
+  function keyUp(){ mem[0xDF01] = 0xFF; }
+  canvas.addEventListener('click', () => { keyDown(); setTimeout(keyUp, 90); });
+  document.getElementById('btnFire').addEventListener('click', () => { keyDown(); setTimeout(keyUp, 90); });
+  window.addEventListener('keydown', (e) => { if(!running) return; keyDown(); });
+  window.addEventListener('keyup',   (e) => { keyUp(); });
+
+  // ---------- Audio bell ----------
+  let actx = null;
+  beepHook = function(){
+    try{
+      if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.frequency.value = 740;
+      o.type = 'square';
+      g.gain.value = 0.06;
+      o.connect(g); g.connect(actx.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime+0.12);
+      o.stop(actx.currentTime+0.13);
+    }catch(e){ /* audio unavailable, ignore */ }
+  };
+
+  // ---------- Run loop ----------
+  let running = false;
+  let cyclesPerFrame = 2500;
+  const regPC = document.getElementById('regPC');
+  const regA = document.getElementById('regA');
+  const regX = document.getElementById('regX');
+  const regY = document.getElementById('regY');
+  const instrCountEl = document.getElementById('instrCount');
+  const cpuFlag = document.getElementById('cpuFlag');
+  const bootOverlay = document.getElementById('bootOverlay');
+
+  function hex2(n){ return '$'+n.toString(16).toUpperCase().padStart(2,'0'); }
+  function hex4(n){ return '$'+n.toString(16).toUpperCase().padStart(4,'0'); }
+
+  function frame(){
+    if(running){
+      for(let i=0;i<cyclesPerFrame && !halted;i++){ step(); }
+      drawScreen();
+      regPC.textContent = hex4(PC);
+      regA.textContent = hex2(A);
+      regX.textContent = hex2(X);
+      regY.textContent = hex2(Y);
+      instrCountEl.textContent = instrCount.toLocaleString();
+      cpuFlag.textContent = halted ? 'HALT' : 'RUN';
+    }
+    requestAnimationFrame(frame);
+  }
+
+  const bootLines = [
+    "OS-65D MONITOR",
+    "MEM $2600-$27CE ... OK",
+    "MEM $2F00-$2F04 ... OK",
+    "STUBBING $FE00 $FEED",
+    "JMP $2600 (QSTART)",
+    ""
+  ];
+  function playBoot(cb){
+    bootOverlay.textContent = "";
+    bootOverlay.style.display = 'block';
+    let i=0;
+    const iv = setInterval(()=>{
+      bootOverlay.textContent += bootLines[i] + "\n";
+      i++;
+      if(i>=bootLines.length){
+        clearInterval(iv);
+        setTimeout(()=>{ bootOverlay.style.display='none'; cb(); }, 250);
+      }
+    }, 180);
+  }
+
+  document.getElementById('btnStart').addEventListener('click', () => {
+    reset();
+    playBoot(()=>{ running = true; });
+  });
+  document.getElementById('btnReset').addEventListener('click', () => {
+    running = false;
+    reset();
+    drawScreen();
+    cpuFlag.textContent = 'HALT';
+    bootOverlay.style.display='none';
+  });
+  const speedSlider = document.getElementById('speed');
+  const speedVal = document.getElementById('speedVal');
+  speedSlider.addEventListener('input', () => {
+    cyclesPerFrame = parseInt(speedSlider.value,10);
+    speedVal.textContent = cyclesPerFrame;
+  });
+
+  reset();
+  drawScreen();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
